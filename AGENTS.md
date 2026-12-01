@@ -2,7 +2,7 @@
 
 This file is the single source of truth for the JobTrack project. It is written for both team members and AI assistants (Claude, ChatGPT, GitHub Copilot).
 
-- Last updated: 24 Nov 2026 (JT-116 delete draft jobs, JT-113 Messages inbox and JT-111 employer pages; earlier: on 23 Nov 2026 JT-114 Part C employer access to the applicant profile and photo, JT-114 Part B employer access to the application resume, JT-114 Part A applicant name and JT-112 applicant pages; JT-110 frontend redesign decision on 22 Nov 2026, JT-66, JT-70, JT-103 and JT-72 on 20 Nov 2026)
+- Last updated: 1 Dec 2026 (JT-92 Section 16 updated after k3d verification; earlier: on 24 Nov 2026 JT-116 delete draft jobs, JT-113 Messages inbox and JT-111 employer pages; on 23 Nov 2026 JT-114 Part C employer access to the applicant profile and photo, JT-114 Part B employer access to the application resume, JT-114 Part A applicant name and JT-112 applicant pages; JT-110 frontend redesign decision on 22 Nov 2026, JT-66, JT-70, JT-103 and JT-72 on 20 Nov 2026)
 - Lives in the repo root as `AGENTS.md`. Changes go through a pull request like code.
 - If something here conflicts with a chat message, an old copy or an AI suggestion, this file wins. If this file is wrong, fix it through a PR.
 
@@ -747,8 +747,8 @@ Add new decisions at the bottom with the date and a one-line reason.
 
 ## 16. Known issues and open questions
 
-- Notification-dispatcher has no Compose RabbitMQ forwarder and no Knative deployment or forwarder manifest. This blocks verified event delivery for JT-71 and JT-92.
-- JT-77 cluster deployment dependency: `deploy/knative/email-sender.yaml` sets `SMTP_ADDR=mailpit:1025`, which requires reachable Mailpit SMTP and the `mailpit` DNS name in the function's cluster namespace. Mailpit is configured only in Compose; cluster manifests and an explicit deployment task remain to be provided by DevOps before cluster email delivery can be verified.
+- JT-92 verified all 5 functions on Knative in k3d (jobtrack-jt29) on 19 Nov 2026: every Knative Service Ready, both forwarders 1/1, both PingSources Ready, every trigger passed, and scale to zero observed. Evidence: `docs/testing/jt-92-runtime-evidence.json` and `docs/testing/jt-92-screenshots/`. Not covered: the resume-validator success path (only rejection was tested), and deadline-reminder event publishing and scheduled runs (only the manual run's HTTP 204 was checked).
+- JT-92 deployment-time overrides not yet in the committed manifests: weekly-summary `EMAIL_SENDER_URL` and the notification-dispatcher readiness probe. The sample event in `docs/deployment/jt-92-verification.md` also needs the required protobuf `@type` field. Kubernetes reported security-context warnings for the Knative pods.
 - Offer application lifecycle eligibility remains unresolved for Sprint 2, including required lifecycle state, interview completion, employer verification and withdrawal handling. Whether Offer should consume `application.withdrawn` and which trusted data sources support these checks require agreement; Sprint 1 checks only local participants, employer ownership and lifetime offer uniqueness (JT-45).
 - JT-29 confirmed 16 GiB physical RAM and the forwarder fallback; the spike does not prove capacity for the complete 20-service deployment. Docker Desktop currently has approximately 7.75 GiB allocated.
 - Promote the JT-29 transport spike into shared deployment wiring in the appropriate implementation tasks: durable broker storage, consumer idempotency, retry/dead-letter policy, operational health and credentials. Native RabbitMQSource needs additional topology CRDs/operators and was not selected. See `docs/deployment/jt-29-cluster-spike.md`.
