@@ -74,7 +74,7 @@ func TestConsumer_Events(t *testing.T) {
 	updatedEnv := loadFixture(t, "job.updated.json")
 	var fixtureUpdatedData eventsv1.JobUpdated
 	require.NoError(t, updatedEnv.Data.UnmarshalTo(&fixtureUpdatedData))
-	pubDeadline := time.Now().UTC().Add(30 * 24 * time.Hour)
+	pubDeadline := time.Now().UTC().Add(30 * 24 * time.Hour).Truncate(time.Second)
 	updatedDeadline := pubDeadline.Add(30 * 24 * time.Hour)
 	pubData.Deadline = timestamppb.New(pubDeadline)
 	fixtureUpdatedData.Deadline = timestamppb.New(updatedDeadline)
