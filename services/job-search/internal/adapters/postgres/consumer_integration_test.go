@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	pgcontainer "github.com/testcontainers/testcontainers-go/modules/postgres"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func startConsumerDB(t *testing.T) (context.Context, *app.Consumer, *postgres.SearchRepository) {
@@ -68,6 +69,16 @@ func TestConsumer_Events(t *testing.T) {
 	var pubData eventsv1.JobPublished
 	require.NoError(t, pubEnv.Data.UnmarshalTo(&pubData))
 
+	// 1a. Load the update fixture and move both deadlines into the future so
+	// the test remains independent of the dates recorded in the fixtures.
+	updatedEnv := loadFixture(t, "job.updated.json")
+	var fixtureUpdatedData eventsv1.JobUpdated
+	require.NoError(t, updatedEnv.Data.UnmarshalTo(&fixtureUpdatedData))
+	pubDeadline := time.Now().UTC().Add(30 * 24 * time.Hour).Truncate(time.Second)
+	updatedDeadline := pubDeadline.Add(30 * 24 * time.Hour)
+	pubData.Deadline = timestamppb.New(pubDeadline)
+	fixtureUpdatedData.Deadline = timestamppb.New(updatedDeadline)
+
 	// 2. Process published event
 	err := consumer.ProcessEvent(ctx, pubEnv.EventId, pubEnv.Type, pubEnv.OccurredAt.AsTime(), &pubData)
 	require.NoError(t, err)
@@ -84,10 +95,9 @@ func TestConsumer_Events(t *testing.T) {
 	require.NoError(t, err)
 
 	// 5. Send an "update" event with an OLDER timestamp (should be ignored)
-	updatedData := eventsv1.JobUpdated{
-		JobId: pubData.JobId, EmployerId: pubData.EmployerId,
-		Title: "OLDER TITLE", Location: "Old Location", Deadline: pubData.Deadline,
-	}
+	updatedData := fixtureUpdatedData
+	updatedData.Title = "OLDER TITLE"
+	updatedData.Location = "Old Location"
 	oldTime := pubEnv.OccurredAt.AsTime().Add(-time.Hour)
 	err = consumer.ProcessEvent(ctx, "11111111-1111-1111-1111-111111111111", "job.updated", oldTime, &updatedData)
 	require.NoError(t, err)
@@ -97,6 +107,7 @@ func TestConsumer_Events(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, jobs, 1)
 	assert.Equal(t, pubData.Title, jobs[0].Title)
+	assert.True(t, pubDeadline.Equal(jobs[0].Deadline))
 
 	// 6. Send an "update" event with a NEWER timestamp (should update)
 	updatedData.Title = "NEWER TITLE"
@@ -109,6 +120,7 @@ func TestConsumer_Events(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, jobs, 1)
 	assert.Equal(t, "NEWER TITLE", jobs[0].Title)
+	assert.True(t, updatedDeadline.Equal(jobs[0].Deadline))
 
 	// 7. Send a "closed" event
 	closedEnv := loadFixture(t, "job.closed.json")
