@@ -717,10 +717,19 @@ describe('JT-111 applicants page', () => {
     login();
     stubs();
     cy.intercept('GET', `${gateway}/v1/applications?*`, req => {
-      expect(req.query).not.to.have.property('job_id');
+      // Home, where login lands, counts applications per published job with job_id
+      // (JT-110), and those requests can arrive after this intercept is set. They are
+      // not under test here, so they get an empty answer. If the Applicants page sent
+      // job_id by default, it would get this empty answer and the 2 applicants below
+      // could not appear.
+      if (req.query.job_id) {
+        req.reply({ applications: [], pagination: { totalCount: 0 } });
+        return;
+      }
+      req.alias = 'applications';
       // An application from before JT-114 has no applicant name.
       req.reply({ applications: [app(named, activeJob, 'Pema Choden'), app(older, closedJob, '')], pagination: { totalCount: 2 } });
-    }).as('applications');
+    });
     cy.window().then(win => cy.spy(win.URL, 'revokeObjectURL').as('revoke'));
     open('Applicants');
     cy.location('pathname').should('eq', '/employer/applicants');
